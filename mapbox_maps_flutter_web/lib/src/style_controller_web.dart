@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
 import 'dart:js_interop';
+import 'dart:typed_data';
 
 import 'package:mapbox_maps_flutter_platform_interface/mapbox_maps_flutter_platform_interface.dart';
 import 'package:turf/turf.dart' show Feature, Point, Position;
@@ -589,12 +590,11 @@ final class StyleController implements StylePlatformInterface {
   // ===== Images =====
 
   @override
-  Future<bool> hasStyleImage(String imageId) async =>
-      throw _ni('hasStyleImage');
+  Future<bool> hasStyleImage(String imageId) async => _map.hasImage(imageId);
 
   @override
   Future<void> removeStyleImage(String imageId) async =>
-      throw _ni('removeStyleImage');
+      _map.removeImage(imageId);
 
   @override
   Future<void> addStyleImage(
@@ -605,7 +605,40 @@ final class StyleController implements StylePlatformInterface {
     List<ImageStretches?> stretchX,
     List<ImageStretches?> stretchY,
     ImageContent? content,
-  ) async => throw _ni('addStyleImage');
+  ) async {
+    final options = JSAddImageOptions(
+      pixelRatio: scale,
+      sdf: sdf,
+      stretchX: _stretchPairs(stretchX),
+      stretchY: _stretchPairs(stretchY),
+      content: content == null
+          ? null
+          : <JSNumber>[
+              content.left.toJS,
+              content.top.toJS,
+              content.right.toJS,
+              content.bottom.toJS,
+            ].toJS,
+    );
+    _map.addImage(
+      imageId,
+      JSRawImageData(
+        width: image.width,
+        height: image.height,
+        data: Uint8ClampedList.fromList(image.data).toJS,
+      ),
+      options,
+    );
+  }
+
+  JSArray<JSArray<JSNumber>>? _stretchPairs(List<ImageStretches?> items) {
+    final pairs = <JSArray<JSNumber>>[
+      for (final item in items)
+        if (item != null) <JSNumber>[item.first.toJS, item.second.toJS].toJS,
+    ];
+    if (pairs.isEmpty) return null;
+    return pairs.toJS;
+  }
 
   @override
   Future<void> updateStyleImageSourceImage(String sourceId, MbxImage image) =>
